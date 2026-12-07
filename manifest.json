@@ -1,0 +1,20 @@
+{
+  "name": "卡片盒筆記 Zettelkasten",
+  "short_name": "卡片盒筆記",
+  "description": "跨平台卡片盒筆記 PWA：語音閃念、AI 原子化拆卡、雙向知識圖譜與 Google Sheets 同步",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "theme_color": "#2563EB",
+  "background_color": "#F8FAFC",
+  "lang": "zh-Hant",
+  "icons": [
+    {
+      "src": "./icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

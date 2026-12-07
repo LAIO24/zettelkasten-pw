@@ -1,0 +1,339 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#2563EB" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="卡片盒筆記" />
+  <meta name="description" content="跨平台卡片盒筆記 Zettelkasten PWA：3 秒快記、語音快記、AI 拆卡與關聯、知識圖譜與 Google Sheets 同步" />
+  <title>卡片盒筆記 Zettelkasten</title>
+  <link rel="icon" href="./icon.svg" type="image/svg+xml" />
+  <link rel="apple-touch-icon" href="./icon.svg" />
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="stylesheet" href="./styles.css" />
+  <script defer src="https://cdn.jsdelivr.net/npm/cytoscape@3.30.4/dist/cytoscape.min.js"></script>
+  <script defer src="./app.js"></script>
+</head>
+<body>
+  <div id="app-shell">
+    <!-- 頂部固定標頭 -->
+    <header id="app-header">
+      <div class="header-inner">
+        <div class="header-title-wrap">
+          <h1 id="header-title">⚡ 閃念收件匣</h1>
+          <span id="sync-badge" class="sync-badge" title="同步狀態與時間">本地模式</span>
+        </div>
+        <button id="btn-manual-sync" class="icon-btn" type="button" title="立即同步資料" aria-label="立即同步資料">
+          <span class="sync-icon" aria-hidden="true">🔄</span>
+          <span class="sync-btn-label">同步</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- 未設定 GAS 網址提示橫幅 -->
+    <div id="local-mode-banner" class="local-banner hidden" role="status">
+      <div class="local-banner-text">
+        <strong>本地體驗模式：</strong>尚未設定 GAS Web App URL，筆記將暫存於此裝置。
+      </div>
+      <div class="local-banner-actions">
+        <button id="btn-go-settings" class="btn btn-sm btn-primary" type="button">前往設定</button>
+        <button id="btn-dismiss-banner" class="btn btn-sm btn-ghost" type="button" aria-label="暫時隱藏提示">✕</button>
+      </div>
+    </div>
+
+    <!-- 主內容區 -->
+    <main id="app-main">
+      <!-- ==================== 分頁一：閃念收件匣 ==================== -->
+      <section id="tab-fleeting" class="tab-view active" data-tab="fleeting" aria-label="閃念收件匣">
+        <div class="container">
+          <!-- 極速輸入區 -->
+          <div class="card capture-card">
+            <label for="fleeting-input" class="sr-only">輸入閃念靈感</label>
+            <textarea
+              id="fleeting-input"
+              class="capture-textarea"
+              rows="3"
+              placeholder="腦中有什麼靈感？直接記下來，不用想標題或分類..."
+            ></textarea>
+
+            <div id="voice-status" class="voice-status hidden" aria-live="polite">
+              <span class="voice-dot"></span>
+              <span id="voice-status-text">正在聆聽（繁體中文）…請直接說話</span>
+            </div>
+
+            <div class="capture-actions">
+              <button id="btn-voice-capture" class="btn btn-voice" type="button">
+                <span class="voice-ripple" aria-hidden="true"></span>
+                <span id="voice-btn-icon" aria-hidden="true">🎙️</span>
+                <span id="voice-btn-label">語音快記</span>
+              </button>
+
+              <button id="btn-save-fleeting" class="btn btn-primary btn-save-fleeting" type="button">
+                存入閃念
+              </button>
+            </div>
+
+            <div class="capture-options">
+              <label class="checkbox-label">
+                <input id="auto-save-voice" type="checkbox" />
+                <span>說完停止錄音後自動存入閃念</span>
+              </label>
+              <span id="voice-fallback-hint" class="muted-hint hidden"></span>
+            </div>
+          </div>
+
+          <!-- 閃念篩選列 -->
+          <div class="filter-bar">
+            <div class="segmented-control" role="tablist" aria-label="閃念狀態篩選">
+              <button type="button" class="seg-btn active" data-note-filter="pending">
+                待處理 <span id="count-notes-pending" class="pill-count">0</span>
+              </button>
+              <button type="button" class="seg-btn" data-note-filter="processed">
+                已處理 <span id="count-notes-processed" class="pill-count">0</span>
+              </button>
+              <button type="button" class="seg-btn" data-note-filter="all">
+                全部 <span id="count-notes-all" class="pill-count">0</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- 閃念清單 -->
+          <div id="fleeting-list" class="item-list" aria-live="polite"></div>
+        </div>
+      </section>
+
+      <!-- ==================== 分頁二：正式卡片庫 ==================== -->
+      <section id="tab-cards" class="tab-view" data-tab="cards" aria-label="正式卡片庫" hidden>
+        <div class="container">
+          <!-- 頂部搜尋與操作列 -->
+          <div class="cards-toolbar">
+            <div class="search-box">
+              <span class="search-icon" aria-hidden="true">🔍</span>
+              <input
+                id="card-search-input"
+                type="search"
+                placeholder="搜尋標題、內容或標籤…"
+                autocomplete="off"
+              />
+              <button id="btn-clear-search" class="clear-input-btn hidden" type="button" aria-label="清除搜尋">✕</button>
+            </div>
+
+            <div class="toolbar-buttons">
+              <button id="btn-new-card" class="btn btn-primary btn-sm-tall" type="button">＋ 新增卡片</button>
+              <button id="btn-toggle-multiselect" class="btn btn-secondary btn-sm-tall" type="button" aria-pressed="false">
+                ☑️ 多選寫文章
+              </button>
+              <label class="moc-switch-label">
+                <input id="toggle-moc-only" type="checkbox" />
+                <span>只看目錄卡 (MOC)</span>
+              </label>
+            </div>
+          </div>
+
+          <!-- 標籤膠囊篩選 -->
+          <div id="card-tag-filters" class="tag-filter-scroll" aria-label="標籤快速篩選"></div>
+
+          <!-- 多選模式操作列 -->
+          <div id="multiselect-bar" class="multiselect-bar hidden">
+            <div class="multiselect-info">
+              已選取 <strong id="selected-count">0</strong> 張卡片（需選 2 張以上）
+            </div>
+            <div class="multiselect-actions">
+              <button id="btn-clear-selection" class="btn btn-sm btn-ghost" type="button">取消全選</button>
+              <button id="btn-ai-outline" class="btn btn-sm btn-accent" type="button" disabled>
+                📝 AI 幫我排成文章大綱
+              </button>
+            </div>
+          </div>
+
+          <!-- 卡片清單 -->
+          <div id="cards-list" class="cards-grid" aria-live="polite"></div>
+        </div>
+      </section>
+
+      <!-- ==================== 分頁三：知識關聯圖 ==================== -->
+      <section id="tab-graph" class="tab-view tab-view-graph" data-tab="graph" aria-label="知識關聯圖" hidden>
+        <div class="graph-toolbar">
+          <button id="btn-graph-color-tags" class="btn btn-sm btn-secondary" type="button" aria-pressed="false">
+            🎨 依標籤上色
+          </button>
+          <button id="btn-graph-orphans" class="btn btn-sm btn-secondary" type="button" aria-pressed="false">
+            🏝️ 高亮孤兒卡片 <span id="orphan-count-badge" class="pill-count">0</span>
+          </button>
+          <button id="btn-graph-toggle-reasons" class="btn btn-sm btn-secondary active-toggle" type="button" aria-pressed="true">
+            💬 顯示關聯理由
+          </button>
+          <button id="btn-graph-fit" class="btn btn-sm btn-secondary" type="button">
+            🎯 重新排版／置中
+          </button>
+        </div>
+
+        <div id="graph-legend" class="graph-legend hidden"></div>
+
+        <div class="graph-stage">
+          <div id="cy-container" aria-label="互動式知識關聯圖畫布"></div>
+
+          <div id="graph-empty-state" class="graph-empty hidden">
+            <p>目前尚無正式卡片可繪製圖譜。</p>
+            <p class="muted-hint">先到「⚡ 閃念」或「🗂️ 卡片庫」建立幾張卡片吧！</p>
+          </div>
+
+          <!-- 點擊節點摘要浮層 -->
+          <div id="graph-node-popup" class="graph-node-popup hidden" role="dialog" aria-label="節點摘要">
+            <div class="popup-header">
+              <div class="popup-badges" id="popup-node-badges"></div>
+              <button id="btn-close-node-popup" class="icon-btn-sm" type="button" aria-label="關閉摘要">✕</button>
+            </div>
+            <h3 id="popup-node-title" class="popup-title"></h3>
+            <p id="popup-node-excerpt" class="popup-excerpt"></p>
+            <div class="popup-footer">
+              <span id="popup-node-links" class="muted-hint"></span>
+              <button id="btn-popup-open-card" class="btn btn-sm btn-primary" type="button">前往檢視</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== 分頁四：設定頁 ==================== -->
+      <section id="tab-settings" class="tab-view" data-tab="settings" aria-label="設定頁" hidden>
+        <div class="container settings-stack">
+          <!-- 雲端資料庫設定 -->
+          <div class="card settings-card">
+            <h2 class="settings-title">☁️ 雲端資料庫（Google Apps Script）</h2>
+            <p class="settings-desc">
+              貼上第一階段部署完成的 GAS Web App URL（需以 <code>/exec</code> 結尾）。設定僅儲存於本機瀏覽器。
+            </p>
+            <div class="form-group">
+              <label for="setting-gas-url">GAS Web App URL</label>
+              <input
+                id="setting-gas-url"
+                type="url"
+                placeholder="https://script.google.com/macros/s/.../exec"
+                autocomplete="off"
+                spellcheck="false"
+              />
+            </div>
+            <div class="btn-row">
+              <button id="btn-save-settings" class="btn btn-primary" type="button">💾 儲存設定</button>
+              <button id="btn-test-sync" class="btn btn-secondary" type="button">🔄 測試連線／立即同步</button>
+            </div>
+            <div id="sync-test-result" class="status-feedback hidden" role="status"></div>
+          </div>
+
+          <!-- Gemini API 設定 -->
+          <div class="card settings-card">
+            <h2 class="settings-title">✨ Gemini AI 設定</h2>
+            <p class="settings-desc">
+              用於「AI 幫我拆卡片」、「AI 幫我找關聯」與「AI 幫我排成文章大綱」。金鑰僅存於此裝置 <code>localStorage</code>。
+            </p>
+
+            <div class="form-group">
+              <label for="setting-gemini-key">Gemini API Key</label>
+              <div class="password-wrap">
+                <input
+                  id="setting-gemini-key"
+                  type="password"
+                  placeholder="貼上你的 Gemini API Key"
+                  autocomplete="off"
+                  spellcheck="false"
+                />
+                <button id="btn-toggle-key-vis" class="btn btn-sm btn-ghost" type="button" aria-label="顯示或隱藏金鑰">
+                  👁️
+                </button>
+              </div>
+            </div>
+
+            <div class="form-group">
+              <label for="setting-gemini-model">預設模型選擇</label>
+              <select id="setting-gemini-model">
+                <option value="gemini-4-hydrogen">Gemini 4 Hydrogen（預設）</option>
+                <option value="gemini-3.8-flash">gemini-3.8-flash</option>
+                <option value="gemini-3.5-flash-lite">gemini-3.5-flash-lite</option>
+              </select>
+            </div>
+
+            <div class="form-group">
+              <label for="setting-custom-model">自訂模型代號（Model ID，選填）</label>
+              <input
+                id="setting-custom-model"
+                type="text"
+                placeholder="若有填寫將優先使用此代號，例如 gemini-2.5-flash"
+                autocomplete="off"
+                spellcheck="false"
+              />
+              <div class="field-meta">
+                目前實際呼叫模型：<code id="active-model-badge">gemini-4-hydrogen</code>
+              </div>
+            </div>
+          </div>
+
+          <!-- 外觀與資料備份 -->
+          <div class="card settings-card">
+            <h2 class="settings-title">🎨 外觀主題</h2>
+            <div class="theme-switcher">
+              <button id="btn-theme-light" class="btn btn-secondary theme-btn" type="button" data-theme-choice="light">
+                ☀️ 清爽亮色模式
+              </button>
+              <button id="btn-theme-dark" class="btn btn-secondary theme-btn" type="button" data-theme-choice="dark">
+                🌙 護眼深色模式
+              </button>
+            </div>
+          </div>
+
+          <div class="card settings-card">
+            <h2 class="settings-title">📦 資料備份與本機統計</h2>
+            <div id="settings-stats" class="stats-grid"></div>
+            <div class="btn-row">
+              <button id="btn-export-json" class="btn btn-secondary" type="button">⬇️ 匯出完整 JSON 備份</button>
+              <button id="btn-import-json" class="btn btn-secondary" type="button">⬆️ 匯入 JSON</button>
+              <input id="import-file-input" type="file" accept=".json,application/json" hidden />
+            </div>
+            <div class="danger-zone">
+              <button id="btn-clear-cache" class="btn btn-sm btn-danger-outline" type="button">
+                🗑️ 清除本機筆記快取（不影響雲端與設定）
+              </button>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <!-- 底部固定導覽列 -->
+    <nav class="bottom-nav" aria-label="主要功能導覽">
+      <button type="button" class="nav-item active" data-nav="fleeting">
+        <span class="nav-icon" aria-hidden="true">⚡</span>
+        <span class="nav-label">閃念</span>
+      </button>
+      <button type="button" class="nav-item" data-nav="cards">
+        <span class="nav-icon" aria-hidden="true">🗂️</span>
+        <span class="nav-label">卡片庫</span>
+      </button>
+      <button type="button" class="nav-item" data-nav="graph">
+        <span class="nav-icon" aria-hidden="true">🕸️</span>
+        <span class="nav-label">關聯圖</span>
+      </button>
+      <button type="button" class="nav-item" data-nav="settings">
+        <span class="nav-icon" aria-hidden="true">⚙️</span>
+        <span class="nav-label">設定</span>
+      </button>
+    </nav>
+  </div>
+
+  <!-- 共用彈窗系統（Bottom Sheet / Modal） -->
+  <div id="modal-backdrop" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+    <div id="modal-sheet" class="modal-sheet">
+      <div class="modal-header">
+        <h2 id="modal-title" class="modal-title">標題</h2>
+        <button id="btn-modal-close" class="icon-btn-sm" type="button" aria-label="關閉視窗">✕</button>
+      </div>
+      <div id="modal-body" class="modal-body"></div>
+      <div id="modal-footer" class="modal-footer"></div>
+    </div>
+  </div>
+
+  <!-- 浮動 Toast 提示 -->
+  <div id="toast-container" class="toast-container" aria-live="polite" aria-atomic="true"></div>
+</body>
+</html>

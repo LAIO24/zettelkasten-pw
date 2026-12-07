@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="卡片盒筆記圖示">
+  <defs>
+    <linearGradient id="bgGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#2563EB" />
+      <stop offset="100%" stop-color="#1D4ED8" />
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" rx="112" fill="url(#bgGrad)" />
+  <!-- 背景層疊卡片 -->
+  <rect x="116" y="96" width="280" height="190" rx="22" fill="#93C5FD" opacity="0.45" />
+  <rect x="96" y="132" width="320" height="268" rx="26" fill="#FFFFFF" />
+  <!-- 知識節點連線 -->
+  <line x1="176" y1="224" x2="256" y2="306" stroke="#2563EB" stroke-width="14" stroke-linecap="round" />
+  <line x1="336" y1="224" x2="256" y2="306" stroke="#2563EB" stroke-width="14" stroke-linecap="round" />
+  <line x1="176" y1="224" x2="336" y2="224" stroke="#93C5FD" stroke-width="10" stroke-linecap="round" stroke-dasharray="10 14" />
+  <!-- 三個節點 -->
+  <circle cx="176" cy="224" r="28" fill="#2563EB" />
+  <circle cx="336" cy="224" r="28" fill="#F59E0B" />
+  <circle cx="256" cy="306" r="32" fill="#10B981" />
+  <!-- 節點高光 -->
+  <circle cx="176" cy="224" r="10" fill="#FFFFFF" />
+  <circle cx="336" cy="224" r="10" fill="#FFFFFF" />
+  <circle cx="256" cy="306" r="11" fill="#FFFFFF" />
+</svg>
