@@ -55,7 +55,7 @@
               id="fleeting-input"
               class="capture-textarea"
               rows="3"
-              placeholder="腦中有什麼靈感？直接記下來，不用想標題或分類..."
+              placeholder="想到什麼就隨便記，不用想標題或分類...（例如：剛剛看書看到一個觀點，拖延通常不是因為懶，而是因為任務太大不知道從哪開始）"
             ></textarea>
 
             <div id="voice-status" class="voice-status hidden" aria-live="polite">
@@ -248,8 +248,8 @@
             <div class="form-group">
               <label for="setting-gemini-model">預設模型選擇</label>
               <select id="setting-gemini-model">
-                <option value="gemini-4-hydrogen">Gemini 4 Hydrogen（預設）</option>
-                <option value="gemini-3.8-flash">gemini-3.8-flash</option>
+                <option value="gemini-3.8-flash">gemini-3.8-flash（預設・免費層主力）</option>
+                <option value="gemini-3.6-flash">gemini-3.6-flash</option>
                 <option value="gemini-3.5-flash-lite">gemini-3.5-flash-lite</option>
               </select>
             </div>
@@ -259,12 +259,12 @@
               <input
                 id="setting-custom-model"
                 type="text"
-                placeholder="若有填寫將優先使用此代號，例如 gemini-2.5-flash"
+                placeholder="若有填寫將優先使用此代號，例如 gemini-3.8-flash"
                 autocomplete="off"
                 spellcheck="false"
               />
               <div class="field-meta">
-                目前實際呼叫模型：<code id="active-model-badge">gemini-4-hydrogen</code>
+                目前實際呼叫模型：<code id="active-model-badge">gemini-3.8-flash</code>
               </div>
             </div>
           </div>

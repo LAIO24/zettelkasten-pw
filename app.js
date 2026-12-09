@@ -13,10 +13,13 @@ const STORAGE_KEYS = {
   BANNER_DISMISSED: 'zk_banner_dismissed_v1'
 };
 
+const DEFAULT_GEMINI_MODEL = 'gemini-3.8-flash';
+const DEPRECATED_GEMINI_MODELS = new Set(['gemini-4-hydrogen']);
+
 const DEFAULT_SETTINGS = {
   gasUrl: '',
   geminiApiKey: '',
-  geminiModel: 'gemini-4-hydrogen',
+  geminiModel: DEFAULT_GEMINI_MODEL,
   customGeminiModel: '',
   theme: 'light',
   autoSaveVoice: false
@@ -181,12 +184,39 @@ async function copyTextToClipboard(text) {
  * 2. LocalStorage 讀寫與主題設定
  * ============================================================================ */
 
+function normalizeGeminiModel(model) {
+  const cleaned = typeof model === 'string' ? model.trim() : '';
+  if (!cleaned || DEPRECATED_GEMINI_MODELS.has(cleaned)) {
+    return DEFAULT_GEMINI_MODEL;
+  }
+  return cleaned;
+}
+
 function loadSettings() {
   try {
     const raw = localStorage.getItem(STORAGE_KEYS.SETTINGS);
     if (raw) {
       const parsed = JSON.parse(raw);
       state.settings = { ...DEFAULT_SETTINGS, ...parsed };
+      const rawModel = typeof parsed.geminiModel === 'string' ? parsed.geminiModel.trim() : '';
+      const rawCustomModel = typeof parsed.customGeminiModel === 'string' ? parsed.customGeminiModel.trim() : '';
+      let migrated = false;
+
+      if (!rawModel || DEPRECATED_GEMINI_MODELS.has(rawModel)) {
+        state.settings.geminiModel = DEFAULT_GEMINI_MODEL;
+        migrated = true;
+      } else {
+        state.settings.geminiModel = rawModel;
+      }
+
+      if (DEPRECATED_GEMINI_MODELS.has(rawCustomModel)) {
+        state.settings.customGeminiModel = '';
+        migrated = true;
+      }
+
+      if (migrated) {
+        saveSettingsToStorage();
+      }
     }
   } catch {
     state.settings = { ...DEFAULT_SETTINGS };
@@ -242,7 +272,7 @@ function applyTheme(theme) {
 
 function getActiveGeminiModel() {
   const custom = (state.settings.customGeminiModel || '').trim();
-  return custom || state.settings.geminiModel || 'gemini-4-hydrogen';
+  return custom || normalizeGeminiModel(state.settings.geminiModel);
 }
 
 function hasGasUrl() {
@@ -1350,15 +1380,15 @@ function openCardModal(cardId = null) {
     bodyHtml: `
       <div class="form-group">
         <label for="card-edit-title">卡片標題</label>
-        <input id="card-edit-title" type="text" value="${escapeHtml(card.title)}" placeholder="用一句完整陳述句作為概念標題" />
+        <input id="card-edit-title" type="text" value="${escapeHtml(card.title)}" placeholder="卡片盒筆記為什麼要用自己的話重寫？" />
       </div>
       <div class="form-group">
         <label for="card-edit-content">卡片內容（支援 Markdown 純文字）</label>
-        <textarea id="card-edit-content" rows="7" placeholder="寫下這個單一概念的論述、例子與思考…">${escapeHtml(card.content)}</textarea>
+        <textarea id="card-edit-content" rows="7" placeholder="只記一個核心概念即可。例如：單純複製貼上大腦沒有經過消化，過一週就會忘記；強迫自己用白話重寫一遍，才能真正內化並跟舊想法產生連結。">${escapeHtml(card.content)}</textarea>
       </div>
       <div class="form-group">
         <label for="card-edit-tags">標籤（以逗號分隔，如：閱讀,思考方法）</label>
-        <input id="card-edit-tags" type="text" value="${escapeHtml(card.tags)}" placeholder="標籤1, 標籤2" />
+        <input id="card-edit-tags" type="text" value="${escapeHtml(card.tags)}" placeholder="思考方法, 閱讀筆記, 學習技巧（用逗號分隔）" />
       </div>
       <label class="checkbox-label">
         <input id="card-edit-ismoc" type="checkbox" ${card.isMOC ? 'checked' : ''} />
@@ -2042,11 +2072,11 @@ function renderSettingsView() {
   $('setting-gemini-key').value = state.settings.geminiApiKey || '';
 
   const modelSelect = $('setting-gemini-model');
-  const modelValue = state.settings.geminiModel || 'gemini-4-hydrogen';
+  const modelValue = normalizeGeminiModel(state.settings.geminiModel);
   if ([...modelSelect.options].some((opt) => opt.value === modelValue)) {
     modelSelect.value = modelValue;
   } else {
-    modelSelect.value = 'gemini-4-hydrogen';
+    modelSelect.value = DEFAULT_GEMINI_MODEL;
   }
 
   $('setting-custom-model').value = state.settings.customGeminiModel || '';

@@ -158,6 +158,12 @@ textarea {
   line-height: 1.6;
 }
 
+input::placeholder,
+textarea::placeholder {
+  color: var(--text-muted);
+  opacity: 1;
+}
+
 /* 主外殼 */
 #app-shell {
   display: flex;
